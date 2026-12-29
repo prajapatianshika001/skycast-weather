@@ -1,0 +1,231 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SkyCast - World Weather</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;padding:20px;font-family:Arial,sans-serif;
+ color:white;min-height:100vh;
+ background:linear-gradient(135deg,#07152e,#12517c,#08a4c8);
+}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.logo{font-size:28px;font-weight:bold;color:#80e6ff}
+.hero{text-align:center;margin:35px 0 25px}
+.hero h1{font-size:32px}
+.search{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+input,button{padding:13px;border:0;border-radius:10px;font-size:15px}
+input{width:260px}
+button{background:#70e0ff;color:#08263d;font-weight:bold;cursor:pointer}
+.card{
+ max-width:850px;margin:18px auto;padding:22px;
+ border-radius:20px;background:rgba(255,255,255,.13);
+ border:1px solid rgba(255,255,255,.2);
+ box-shadow:0 8px 25px rgba(0,0,0,.15)
+}
+.current{text-align:center}
+.temp{font-size:58px;font-weight:bold;margin:10px}
+.details,.forecast{
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));
+ gap:12px;margin-top:18px
+}
+.detail,.forecast-item{
+ padding:15px;text-align:center;border-radius:13px;
+ background:rgba(255,255,255,.12)
+}
+.detail b{display:block;font-size:20px;margin-top:8px}
+h2{color:#a1edff}
+footer{text-align:center;margin:30px 0;color:#d5efff}
+.small{color:#d5efff;font-size:13px}
+</style>
+</head>
+<body>
+
+<header>
+ <div>
+  <div class="logo">🌍 SkyCast</div>
+  <div class="small">World Weather Explorer</div>
+ </div>
+ <button onclick="toggleUnit()">°C / °F</button>
+</header>
+
+<section class="hero">
+ <h1>Explore Weather Worldwide</h1>
+ <p>Discover weather conditions around the world.</p>
+ <div class="search">
+  <input id="city" placeholder="Enter any city name">
+  <button onclick="getWeather()">Search 🔍</button>
+ </div>
+ <p class="small">Try London, Tokyo, Dubai, Paris or Gorakhpur</p>
+</section>
+
+<div class="card current">
+ <h2 id="place">🌤️ Welcome to SkyCast</h2>
+ <p id="time">Search a city to begin</p>
+ <div class="temp" id="temp">--°</div>
+ <h3 id="condition">Your weather explorer</h3>
+ <div class="details">
+  <div class="detail">🌡️ Feels Like<b id="feels">--</b></div>
+  <div class="detail">💧 Humidity<b id="humidity">--</b></div>
+  <div class="detail">💨 Wind<b id="wind">--</b></div>
+  <div class="detail">🌧️ Rain<b id="rain">--</b></div>
+ </div>
+</div>
+
+<div class="card">
+ <h2>⏰ Hourly Forecast</h2>
+ <div class="forecast" id="hourly">Search a city to see forecast.</div>
+</div>
+
+<div class="card">
+ <h2>📅 7-Day Forecast</h2>
+ <div class="forecast" id="daily">Your weekly forecast will appear here.</div>
+</div>
+
+<div class="card">
+ <h2>🌎 Popular Cities</h2>
+ <div class="forecast">
+  <button onclick="quick('London')">London</button>
+  <button onclick="quick('Tokyo')">Tokyo</button>
+  <button onclick="quick('Dubai')">Dubai</button>
+  <button onclick="quick('Paris')">Paris</button>
+  <button onclick="quick('New York')">New York</button>
+  <button onclick="quick('Gorakhpur')">Gorakhpur</button>
+ </div>
+</div>
+
+<footer>
+ SkyCast | Global Weather Forecasting Project
+ <p>Weather data powered by Open-Meteo</p>
+</footer>
+
+<script>
+let celsius=true;
+let saved=null;
+
+function weather(code){
+ if(code===0)return "Clear Sky ☀️";
+ if(code<=2)return "Partly Cloudy 🌤️";
+ if(code===3)return "Cloudy ☁️";
+ if(code<=48)return "Foggy 🌫️";
+ if(code<=67)return "Rainy 🌧️";
+ if(code<=77)return "Snowy ❄️";
+ if(code<=82)return "Rain Showers 🌦️";
+ if(code<=86)return "Snow Showers 🌨️";
+ if(code>=95)return "Thunderstorm ⛈️";
+ return "Cloudy ☁️";
+}
+
+function temp(v){
+ let n=celsius?v:v*9/5+32;
+ return Math.round(n)+(celsius?"°C":"°F");
+}
+
+function toggleUnit(){
+ celsius=!celsius;
+ if(saved)display(saved);
+}
+
+function quick(name){
+ document.getElementById("city").value=name;
+ getWeather();
+}
+
+async function getWeather(){
+ let city=document.getElementById("city").value.trim();
+ if(!city){alert("Please enter a city name!");return;}
+
+ document.getElementById("place").innerText="Searching...";
+ document.getElementById("condition").innerText="Loading weather...";
+
+ try{
+  let g=await fetch(
+   "https://geocoding-api.open-meteo.com/v1/search?name="+
+   encodeURIComponent(city)+"&count=1"
+  );
+  let geo=await g.json();
+
+  if(!geo.results||!geo.results.length){
+   document.getElementById("place").innerText="City not found!";
+   document.getElementById("condition").innerText="Try another city name.";
+   return;
+  }
+
+  let p=geo.results[0];
+
+  let url="https://api.open-meteo.com/v1/forecast?latitude="+
+   p.latitude+"&longitude="+p.longitude+
+   "&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m"+
+   "&hourly=temperature_2m,precipitation_probability,weather_code"+
+   "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"+
+   "&forecast_days=7&timezone=auto";
+
+  let r=await fetch(url);
+  if(!r.ok)throw new Error("Weather request failed");
+
+  let data=await r.json();
+  saved={p,data};
+  display(saved);
+
+ }catch(e){
+  document.getElementById("place").innerText="Weather unavailable";
+  document.getElementById("condition").innerText=
+   "Check your internet connection and try again.";
+ }
+}
+
+function display(result){
+ let p=result.p;
+ let d=result.data;
+ let w=d.current;
+
+ document.getElementById("place").innerText=
+  "📍 "+p.name+", "+(p.country||"");
+ document.getElementById("time").innerText=
+  "Local time: "+w.time.replace("T"," ");
+ document.getElementById("temp").innerText=temp(w.temperature_2m);
+ document.getElementById("condition").innerText=weather(w.weather_code);
+ document.getElementById("feels").innerText=temp(w.apparent_temperature);
+ document.getElementById("humidity").innerText=w.relative_humidity_2m+"%";
+ document.getElementById("wind").innerText=w.wind_speed_10m+" km/h";
+ document.getElementById("rain").innerText=w.precipitation+" mm";
+
+ let h=d.hourly;
+ let start=h.time.findIndex(t=>t>=w.time);
+ if(start<0)start=0;
+
+ let hourlyHTML="";
+ for(let i=start;i<Math.min(start+6,h.time.length);i++){
+  hourlyHTML+=`<div class="forecast-item">
+   <b>${h.time[i].slice(11,16)}</b>
+   <p>${weather(h.weather_code[i])}</p>
+   <b>${temp(h.temperature_2m[i])}</b>
+   <p class="small">Rain: ${h.precipitation_probability[i]}%</p>
+  </div>`;
+ }
+ document.getElementById("hourly").innerHTML=hourlyHTML;
+
+ let dailyHTML="";
+ let day=d.daily;
+ for(let i=0;i<day.time.length;i++){
+  let date=new Date(day.time[i]+"T12:00:00");
+  dailyHTML+=`<div class="forecast-item">
+   <b>${date.toLocaleDateString("en",{weekday:"short"})}</b>
+   <p>${weather(day.weather_code[i])}</p>
+   <b>${temp(day.temperature_2m_max[i])}</b>
+   <p class="small">Low: ${temp(day.temperature_2m_min[i])}</p>
+   <p class="small">Rain: ${day.precipitation_probability_max[i]}%</p>
+  </div>`;
+ }
+ document.getElementById("daily").innerHTML=dailyHTML;
+}
+
+document.getElementById("city").addEventListener("keydown",e=>{
+ if(e.key==="Enter")getWeather();
+});
+</script>
+</body>
+</html>
